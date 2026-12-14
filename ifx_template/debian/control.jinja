@@ -1,0 +1,14 @@
+Source: openmpi-ifx-{{ifx_version}}
+Maintainer: EnzymeAD Org <enzyme@example.com>
+Build-Depends: debhelper (>= 13),
+               gcc, g++, intel-oneapi-compiler-fortran-{{ifx_version}},
+               wget, ca-certificates,
+               libevent-dev, libhwloc-dev, libpmix-dev
+Standards-Version: 4.6.2
+
+Package: openmpi-ifx-{{ifx_version}}
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}, gcc, g++, intel-oneapi-compiler-fortran-{{ifx_version}}
+Description: OpenMPI built with Intel oneAPI Fortran for Enzyme testing
+ OpenMPI compiled with gcc/g++ and ifx to enable Enzyme
+ automatic differentiation on MPI Fortran code.

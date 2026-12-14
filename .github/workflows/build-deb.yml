@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/build-deb.yml'
       - 'flang_template/**'
+      - 'ifx_template/**'
       - 'deb/**'
       - 'requirements.txt'
 
@@ -87,10 +88,79 @@ jobs:
           path: openmpi-llvm-${{ matrix.llvm }}_${{ matrix.mpi }}-0_amd64.deb
           retention-days: 1
 
+  build-deb-ifx:
+    name: Build deb package ${{ matrix.os }} ifx ${{ matrix.ifx }} MPI ${{ matrix.mpi }}
+    permissions:
+      contents: read
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04]
+        ifx: [2023.0.0, 2023.2.4]
+        mpi: ["5.0.11"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Install Intel oneAPI Fortran compiler
+        run: |
+          set -eo pipefail
+          wget https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+          sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/intel-oneapi.gpg GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+          rm GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+          echo "deb https://apt.repos.intel.com/oneapi all main" | sudo tee /etc/apt/sources.list.d/oneAPI.list
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc g++ \
+            intel-oneapi-compiler-fortran-${{ matrix.ifx }} \
+            wget ca-certificates gnupg software-properties-common lsb-release \
+            build-essential dpkg-dev debhelper file
+          source /opt/intel/oneapi/setvars.sh
+          printenv >> $GITHUB_ENV
+
+      - name: Install OpenMPI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libevent-dev \
+            libhwloc-dev \
+            libpmix-dev
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+
+      - name: Generate package files with copier
+        run: |
+          uv tool run --from copier copier copy \
+            --trust \
+            --defaults \
+            --data ifx_version=${{ matrix.ifx }} \
+            --data mpi_version=${{ matrix.mpi }} \
+            ifx_template build-output
+
+      - name: Build the deb package
+        working-directory: build-output
+        run: |
+          chmod +x build_package.sh
+          ./build_package.sh
+
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: openmpi-ifx-${{ matrix.ifx }}-mpi-${{ matrix.mpi }}-deb
+          path: openmpi-ifx-${{ matrix.ifx }}_${{ matrix.mpi }}-0_amd64.deb
+          retention-days: 1
+
   release:
     name: Create release ${{ github.ref_name }}
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: build-deb
+    needs: [build-deb, build-deb-ifx]
     runs-on: ubuntu-latest
     permissions:
       contents: write  # needed to create GitHub releases
@@ -98,7 +168,7 @@ jobs:
       - name: Download all deb artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: openmpi-llvm-*-mpi-*-deb
+          pattern: openmpi-*-deb
           path: debs
           merge-multiple: true
 
