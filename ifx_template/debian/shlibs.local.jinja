@@ -1,0 +1,15 @@
+# It seems that OneAPI deb packages do not ship the
+# contents information that makes the dh_shlibdeps fail when
+# resolving the dependencies.
+#
+# As a workaround we provide the package for each of the needed library.
+# We did not specify the actual package as the dependency. Just the
+# only one we installed explicitly in the build environment.
+# It is not correct but saves us chasing the packages providing
+# the specific libraries
+libifport 5 intel-oneapi-compiler-fortran-{{ifx_version}}
+libifcoremt 5 intel-oneapi-compiler-fortran-{{ifx_version}}
+libimf intel-oneapi-compiler-fortran-{{ifx_version}}
+libintlc 5 intel-oneapi-compiler-fortran-{{ifx_version}}
+libsvml intel-oneapi-compiler-fortran-{{ifx_version}}
+libffi 8 intel-oneapi-compiler-fortran-{{ifx_version}}

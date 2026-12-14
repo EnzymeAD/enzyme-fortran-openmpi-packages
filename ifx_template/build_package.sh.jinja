@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# The Intel oneAPI environment (PATH, LD_LIBRARY_PATH, etc.) is expected to
+# already be sourced (e.g. via `source /opt/intel/oneapi/setvars.sh`) and
+# exported into the environment before this script runs.
+
+export CC=gcc
+export CXX=g++
+export FC=ifx
+
+
+# Build the binary package using dpkg-buildpackage
+# -us -uc: don't sign the package
+# -b:      build only binary packages (no source package)
+dpkg-buildpackage -us -uc -b
